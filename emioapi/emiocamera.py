@@ -2,7 +2,7 @@ import threading
 import numpy as np
 
 from emioapi._depthcamera import *
-from emioapi._logging_config import logger
+from emioapi._logging_config import emiologger
 
 
 class EmioCamera:
@@ -430,17 +430,17 @@ class EmioCamera:
                 self.camera_serial = camera_serial
                 self._camera._camera_serial = camera_serial
 
-            logger.debug("Starting camera with show: {}, tracking: {}, compute_point_cloud: {}".format(self._show, self._tracking, self._compute_point_cloud))
+            emiologger.debug("Starting camera with show: {}, tracking: {}, compute_point_cloud: {}".format(self._show, self._tracking, self._compute_point_cloud))
             self._camera.open()
             self.camera_serial = self._camera.camera_serial
             self._running = True
-            logger.info(f"Camera {self.camera_serial} successfully started.")
+            emiologger.info(f"Camera {self.camera_serial} successfully started.")
             return True
         except Exception as e:
             if self._camera:
                 self._camera.close()
             self._running = False
-            logger.error("Error opening camera: "+str(e))
+            emiologger.error("Error opening camera: "+str(e))
             return False
 
 
@@ -496,7 +496,7 @@ class EmioCamera:
                         p_emio = [p_camera[0], p_camera[1], p_camera[2], 0, 0, 0, 1]
                         self._trackers_pos.append(p_emio[0:3])
                     self._trackers_pos_image = self._camera.trackers_pos_image.copy()
-                    logger.debug(f"Trackers positions in camera frame: {self._camera.trackers_pos}, converted to Emio frame: {self._trackers_pos}")
+                    emiologger.debug(f"Trackers positions in camera frame: {self._camera.trackers_pos}, converted to Emio frame: {self._trackers_pos}")
                 if self._compute_point_cloud:
                         self._point_cloud = self._camera.point_cloud
 

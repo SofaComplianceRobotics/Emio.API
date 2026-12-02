@@ -28,7 +28,7 @@ from dynamixelmotorsapi import listFTDIDevices, listUnusedFTDIDevices, listUsedF
 from emioapi import EmioMotors
 from emioapi import MultiprocessEmioCamera
 from emioapi import EmioCamera, emiocamera
-from emioapi._logging_config import logger
+from emioapi._logging_config import emiologger
 
 class EmioAPI:
     """
@@ -188,7 +188,7 @@ class EmioAPI:
             EmioAPI._emio_list[self.motors.device_name] = self
             camera_serial = EmioAPI.listCameraDevices()[self.device_index]
 
-            logger.info(f"Connecting to emio number {self.device_index} on port: {self.motors.device_name} with camera serial: {camera_serial}")
+            emiologger.info(f"Connecting to emio number {self.device_index} on port: {self.motors.device_name} with camera serial: {camera_serial}")
 
             if self.camera.open(camera_serial):
                 return True
@@ -197,16 +197,16 @@ class EmioAPI:
 
     def disconnect(self):
         """Close the connection to motors and camera."""
-        logger.debug("Closing the connection to the motors and camera.")
+        emiologger.debug("Closing the connection to the motors and camera.")
         with self._lock:
             self.motors.close()
-            logger.debug("Motors connection closed.")
+            emiologger.debug("Motors connection closed.")
 
             self.camera.close()
-            logger.debug("Camera closed.")
+            emiologger.debug("Camera closed.")
 
             EmioAPI._emio_list.pop(self.motors.device_name, None)
-            logger.info(f"Disconnected from emio device: {self.motors.device_name}")
+            emiologger.info(f"Disconnected from emio device: {self.motors.device_name}")
 
 
     def printStatus(self):
@@ -215,7 +215,7 @@ class EmioAPI:
         """
         with self._lock:
             if self.motors.is_connected:
-                logger.info(f"Connected to Emio device: {self.motors.device_name}")
+                emiologger.info(f"Connected to Emio device: {self.motors.device_name}")
             else:
-                logger.info("No Emio connected.")
+                emiologger.info("No Emio connected.")
         

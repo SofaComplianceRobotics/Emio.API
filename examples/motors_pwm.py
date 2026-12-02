@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 sys.path.append(os.path.dirname(os.path.realpath(__file__))+'/..')
 from emioapi import EmioMotors
-from emioapi._logging_config import logger
+from emioapi._logging_config import emiologger
 
 '''
 This example demonstrates how to use the EMIO API to control DYNAMIXEL motors in PWM mode.
@@ -60,9 +60,9 @@ def main(emio: EmioMotors, loops=500, motor_id=1):
                 
             
     emio.goal_pwm=[0]*4
-    logger.info("PWM test completed. Plotting results...")
-    logger.info(f"Average loop time: {np.mean(dt):.4f} seconds")
-    logger.info("Plotting PWM and velocity over time...")
+    emiologger.info("PWM test completed. Plotting results...")
+    emiologger.info(f"Average loop time: {np.mean(dt):.4f} seconds")
+    emiologger.info("Plotting PWM and velocity over time...")
     
     fig, (ax1, ax2) = plt.subplots(2, 1, sharex=True)
     ax1.plot(t, pwm, '-+')
@@ -74,29 +74,29 @@ def main(emio: EmioMotors, loops=500, motor_id=1):
 if __name__ == "__main__":
     emio_motors = None
     try:
-        logger.info("Starting EMIO API test...")
-        logger.info("Opening and configuring EMIO API...")      
+        emiologger.info("Starting EMIO API test...")
+        emiologger.info("Opening and configuring EMIO API...")      
         emio_motors = EmioMotors()
         
         if emio_motors.open(): 
             
             emio_motors.printStatus()
 
-            logger.info("Emio motors opened and configured.")
-            logger.info("Running main function...")
+            emiologger.info("Emio motors opened and configured.")
+            emiologger.info("Running main function...")
             main(emio_motors, 500,1)
 
-            logger.info("Main function completed.")
-            logger.info("Closing Emio motor connection...")
+            emiologger.info("Main function completed.")
+            emiologger.info("Closing Emio motor connection...")
 
             emio_motors.close()
-            logger.info("Emio connection closed.")
+            emiologger.info("Emio connection closed.")
     except KeyboardInterrupt:
         if emio_motors:
             emio_motors.goal_pwm=[0]*4
             plt.close("all")
             emio_motors.close()
     except Exception as e:
-        logger.exception(f"An error occurred: {e}")
+        emiologger.exception(f"An error occurred: {e}")
         if emio_motors:
             emio_motors.close()

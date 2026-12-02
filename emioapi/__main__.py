@@ -30,7 +30,7 @@ def calibrate():
     Calibrate the camera of the first Emio camera found. For more informations about the calibration process, please refer to the EmioCamera.calibrate() method documentation.
     """
     import emioapi
-    from emioapi._logging_config import logger 
+    from emioapi._logging_config import emiologger 
 
     print("Available cameras:", emioapi.EmioCamera.listCameras())
     camera = emioapi.EmioCamera(show=True, track_markers=True)
@@ -45,12 +45,12 @@ def calibrate():
         while camera.is_running:
             try:
                 camera.update() # update the camera frame and trackers
-                logger.info(f"Trackers positions: {camera.trackers_pos}")
+                emiologger.info(f"Trackers positions: {camera.trackers_pos}")
             except KeyboardInterrupt: 
-                logger.info("Keyboard interrupt received.")
+                emiologger.info("Keyboard interrupt received.")
                 break
             except Exception as e:
-                logger.exception(f"Error during communication: {e}")
+                emiologger.exception(f"Error during communication: {e}")
                 break
 
         camera.close()

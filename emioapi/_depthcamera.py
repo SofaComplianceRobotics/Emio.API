@@ -10,7 +10,7 @@ import pyrealsense2 as rs
 
 from ._gui import EmioAPIGUI
 from ._positionestimation import PositionEstimation, CONFIG_FILENAME
-from emioapi._logging_config import logger
+from emioapi._logging_config import emiologger
 
 DEFAULT_CAMERA_PARAMS = {"hue_h": 90, "hue_l": 36, "sat_h": 255, "sat_l": 138, "value_h": 255, "value_l": 35, "erosion_size": 0, "area": 100}
 
@@ -138,10 +138,10 @@ class DepthCamera:
                 with open(CONFIG_FILENAME, 'r') as fp:
                     json_parameters = json.load(fp)
                     self.parameter.update(json_parameters)
-                    logger.info(f'Config file {CONFIG_FILENAME} found. Using parameters {self.parameter}')
+                    emiologger.info(f'Config file {CONFIG_FILENAME} found. Using parameters {self.parameter}')
 
             except FileNotFoundError:
-                logger.warning(f'Config file {CONFIG_FILENAME} not found. Using default parameters {DEFAULT_CAMERA_PARAMS}')
+                emiologger.warning(f'Config file {CONFIG_FILENAME} not found. Using default parameters {DEFAULT_CAMERA_PARAMS}')
                 self.parameter.update(DEFAULT_CAMERA_PARAMS)
 
         default_param = self.parameter.copy()
@@ -228,7 +228,7 @@ class DepthCamera:
         self.position_estimator.compute_camera_to_simulation_transform()
 
         if not self.position_estimator.initialized:
-            logger.error('Position estimation initialization failed. Using default parameters.')
+            emiologger.error('Position estimation initialization failed. Using default parameters.')
             raise Exception('Position estimation initialization failed. Please check the camera calibration.')
 
     def open(self):
@@ -259,7 +259,7 @@ class DepthCamera:
 
         if success:
             self.position_estimator.compute_camera_to_simulation_transform()
-            logger.info(f"Camera {self.camera_serial} successfully calibrated.")
+            emiologger.info(f"Camera {self.camera_serial} successfully calibrated.")
 
         self.calibration_status = CalibrationStatusEnum.CALIBRATED if success else CalibrationStatusEnum.NOT_CALIBRATED
         return success

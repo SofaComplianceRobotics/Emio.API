@@ -12,7 +12,7 @@ from ctypes import c_wchar_p
 import numpy as np
 
 from emioapi._depthcamera import *
-from emioapi._logging_config import logger
+from emioapi._logging_config import emiologger
 
 
 class MultiprocessEmioCamera:
@@ -339,7 +339,7 @@ class MultiprocessEmioCamera:
         while not self._running.value:
             time.sleep(0.5)
             if time.time() > timeout:
-                logger.error("Camera process did not start within the timeout period. Exiting.")
+                emiologger.error("Camera process did not start within the timeout period. Exiting.")
                 self.close()
                 return False
             continue
@@ -366,7 +366,7 @@ class MultiprocessEmioCamera:
 
         camera = None
         try:
-            logger.debug("Starting camera {} process with show: {}, tracking: {}, compute_point_cloud: {}".format(camera_serial.value, show.value, tracking.value, compute_point_cloud.value))
+            emiologger.debug("Starting camera {} process with show: {}, tracking: {}, compute_point_cloud: {}".format(camera_serial.value, show.value, tracking.value, compute_point_cloud.value))
             camera = DepthCamera(camera_serial=camera_serial.value, parameter=parameter, compute_point_cloud=compute_point_cloud.value, show_video_feed=show.value, tracking=tracking.value)
             parameter.update(camera.parameter)
             camera.open()
@@ -393,7 +393,7 @@ class MultiprocessEmioCamera:
                         del point_cloud[:]
                         point_cloud.append(camera.point_cloud)
         except Exception:
-            logger.exception("Camera process failed")
+            emiologger.exception("Camera process failed")
         finally:
             running.value = False
             if camera is not None:
