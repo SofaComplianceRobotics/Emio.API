@@ -6,7 +6,7 @@ import csv
 from pathlib import Path
 from shutil import copyfile
 
-from emioapi._logging_config import logger
+from emioapi._logging_config import emiologger
 
 
 CONFIG_DIR = Path.home().joinpath(".config", "emioapi")
@@ -142,7 +142,7 @@ class PositionEstimation:
         # Add the center of the calibration board
         self.calibration_points[-1] = [0, self.calibrationboard_size[1], 0]
 
-        logger.debug(f"Calibration Points: {self.calibration_points}")
+        emiologger.debug(f"Calibration Points: {self.calibration_points}")
 
         try:
             with open(CONFIG_FILENAME, 'r') as fp:
@@ -209,7 +209,7 @@ class PositionEstimation:
                 ids.append([int(row[3])])   
             self.initialized = True
         
-        logger.debug(f"Trackers positions from config file: {self.trackers_pos}")
+        emiologger.debug(f"Trackers positions from config file: {self.trackers_pos}")
 
         if not self.initialized:
             return False
@@ -250,13 +250,13 @@ class PositionEstimation:
         (corners, ids, rejected) = detector.detectMarkers(thresh_image)
 
         if ids is None:
-            logger.error(f"Frame {self.count_calibration_frames}: No Aruco markers detected")
+            emiologger.error(f"Frame {self.count_calibration_frames}: No Aruco markers detected")
             return False
         if len(ids)>1:
-            logger.error(f"Frame {self.count_calibration_frames}: More than one Aruco marker detected")
+            emiologger.error(f"Frame {self.count_calibration_frames}: More than one Aruco marker detected")
             return False
         if ids[0] != 672: # ID of the Aruco marker provided with Emio
-            logger.error(f"Frame {self.count_calibration_frames}: Aruco marker ID is not 672: {ids}")
+            emiologger.error(f"Frame {self.count_calibration_frames}: Aruco marker ID is not 672: {ids}")
             return False
         
         if not aggregate:
@@ -271,7 +271,7 @@ class PositionEstimation:
             corner=corners[0][0][i]
             depth = depth_image[int(corner[1])][int(corner[0])]
             if depth == 0:
-                logger.debug(f"Skipping frame: Depth value is 0 for corner {i} at position ({corner[0]}, {corner[1]})")
+                emiologger.debug(f"Skipping frame: Depth value is 0 for corner {i} at position ({corner[0]}, {corner[1]})")
                 return False
 
             temp_points[i] = [corner[0], corner[1]]
@@ -294,7 +294,7 @@ class PositionEstimation:
         for i in range(4, 8):
             depth = depth_image[int(temp_points[i][1])][int(temp_points[i][0])]
             if depth == 0:
-                logger.debug(f"Skipping frame: Depth value is 0 for corner {i} at position ({temp_points[i][0]}, {temp_points[i][1]})")
+                emiologger.debug(f"Skipping frame: Depth value is 0 for corner {i} at position ({temp_points[i][0]}, {temp_points[i][1]})")
                 return False
             temp_trackers_pos[i][2] = depth
 
@@ -306,7 +306,7 @@ class PositionEstimation:
         # Adds the center of the marker to the points and trackers_pos lists
         depth= depth_image[y][x]
         if depth == 0:
-                logger.debug(f"Skipping frame: Depth value is 0 for corner {i} at position ({corner[0]}, {corner[1]})")
+                emiologger.debug(f"Skipping frame: Depth value is 0 for corner {i} at position ({corner[0]}, {corner[1]})")
                 return False
         temp_points[-1] = [x, y]
         temp_trackers_pos[-1] = image_pixel_to_mm(depth, x, y, self.intr)
@@ -324,7 +324,7 @@ class PositionEstimation:
             writer = csv.writer(file)
             writer.writerow(['X', 'Y', 'Depth', 'id'])  # En-tête
             writer.writerows(points_2d)
-            logger.debug(f"Calibration data written to {CALIBRATION_FILENAME}: {points_2d}")
+            emiologger.debug(f"Calibration data written to {CALIBRATION_FILENAME}: {points_2d}")
 
          # Draw the detected markers and the corners on the frame
         cv.aruco.drawDetectedMarkers(frame, corners, ids, borderColor=(255, 0, 0))
@@ -337,10 +337,10 @@ class PositionEstimation:
                         (int(corners[0][0][i][0]), int(corners[0][0][i][1])), 
                         cv.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1) for i in range(len(corners[0][0]))]
         frame = cv.putText(frame, f"Calibration progress: {self.count_calibration_frames}/200", (10, 30), 
-                            cv.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1)
+                            cv.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
 
         if window:
-            window.set_frame(frame)
+            window.set_frames(frame, depth_image, None, None)
 
         return True
     

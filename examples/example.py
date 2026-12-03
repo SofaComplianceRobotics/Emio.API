@@ -9,8 +9,9 @@ import numpy as np
 
 sys.path.append(os.path.dirname(os.path.realpath(__file__))+'/..')
 from emioapi import EmioAPI
-from emioapi._logging_config import logger
+from emioapi._logging_config import emiologger
 
+emiologger.setLevel(logging.INFO) # You can set the log level of the logger
 
 """
 A simple example using both the camera and the motors.
@@ -30,16 +31,16 @@ def main():
     emio.camera.parameters = None
 
     try:
-        logger.info("List of all Emio devices: "+str(EmioAPI.listEmioDevices()))
+        emiologger.info("List of all Emio devices: "+str(EmioAPI.listEmioDevices()))
         if emio.connectToEmioDevice():  # Open the camera with the current parameters. This will start the camera process.
-            logger.info("Successfully connected to Emio.")
+            emiologger.info("Successfully connected to Emio.")
             
-            logger.info("List of used Emio devices: "+str(EmioAPI.listUsedEmioDevices())) # list all the used Emio devices
-            logger.info("List of unused Emio devices: "+str(EmioAPI.listUnusedEmioDevices())) # list all the unused Emio devices
+            emiologger.info("List of used Emio devices: "+str(EmioAPI.listUsedEmioDevices())) # list all the used Emio devices
+            emiologger.info("List of unused Emio devices: "+str(EmioAPI.listUnusedEmioDevices())) # list all the unused Emio devices
 
             #  Motors
             initial_pos_pulse = [0] * 4
-            logger.info(f"Initial position in rad: {initial_pos_pulse}")
+            emiologger.info(f"Initial position in rad: {initial_pos_pulse}")
             emio.motors.max_velocity = [1000] * 4
             emio.motors.angles = initial_pos_pulse
             time.sleep(1)
@@ -51,15 +52,15 @@ def main():
                 time.sleep(1)
                 # camera 
                 emio.camera.update()
-                logger.info(f"Camera parameters: {emio.camera.parameters}")
-                logger.info(f"Camera show: {emio.camera.show_frames}")
-                logger.info(f"Camera tracking: {emio.camera.track_markers}")
-                logger.info(f"Camera compute point cloud: {emio.camera.compute_point_cloud}")
-                logger.info(f"Camera is running: {emio.camera.is_running}")
-                logger.info(f"Count tracker positions: {len(emio.camera.trackers_pos)}")
-                logger.info(f"Point cloud shape: {emio.camera.point_cloud.shape}")
-                logger.info(f"HSV Frame shape: {emio.camera.hsv_frame.shape}")
-                logger.info(f"Mask Frame shape: {emio.camera.mask_frame.shape}")
+                emiologger.info(f"Camera parameters: {emio.camera.parameters}")
+                emiologger.info(f"Camera show: {emio.camera.show_frames}")
+                emiologger.info(f"Camera tracking: {emio.camera.track_markers}")
+                emiologger.info(f"Camera compute point cloud: {emio.camera.compute_point_cloud}")
+                emiologger.info(f"Camera is running: {emio.camera.is_running}")
+                emiologger.info(f"Count tracker positions: {len(emio.camera.trackers_pos)}")
+                emiologger.info(f"Point cloud shape: {emio.camera.point_cloud.shape}")
+                emiologger.info(f"HSV Frame shape: {emio.camera.hsv_frame.shape}")
+                emiologger.info(f"Mask Frame shape: {emio.camera.mask_frame.shape}")
 
                 print("")
 
@@ -69,7 +70,7 @@ def main():
                 if emio.motors.is_connected:
                     emio.motors.angles = new_pos
                     time.sleep(0.5)  # wait for the motors to move
-                    logger.info(f"new_pos {new_pos}")
+                    emiologger.info(f"new_pos {new_pos}")
                     emio.motors.printStatus()
 
                 i += 1
@@ -78,20 +79,20 @@ def main():
 
 
     except KeyboardInterrupt:
-        logger.info("Keyboard interrupt received. Closing camera...")
+        emiologger.info("Keyboard interrupt received. Closing camera...")
         emio.camera.close()
         return
     except Exception as e:
-        logger.exception(f"Failed running camera: {e}")
+        emiologger.exception(f"Failed running camera: {e}")
         emio.disconnect()
         return
 
 
 if __name__ == "__main__":
     try:
-        logger.info("Starting EMIO API test...")
+        emiologger.info("Starting EMIO API test...")
         main()
-        logger.info("EMIO API example completed successfully.")
+        emiologger.info("EMIO API example completed successfully.")
 
     except Exception as e:
-        logger.exception(f"An error occurred: {e}")
+        emiologger.exception(f"An error occurred: {e}")

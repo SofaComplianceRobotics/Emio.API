@@ -4,7 +4,7 @@ from threading import Lock
 
 from dynamixelmotorsapi import DynamixelMotors
 
-from emioapi._logging_config import logger
+from emioapi._logging_config import emiologger
 
 
 class EmioMotors(DynamixelMotors):

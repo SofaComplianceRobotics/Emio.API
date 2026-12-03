@@ -7,7 +7,7 @@ import sys
 
 sys.path.append(os.path.dirname(os.path.realpath(__file__))+'/..')
 from emioapi import EmioCamera
-from emioapi._logging_config import logger
+from emioapi._logging_config import emiologger
 
 
 def main(emio: EmioCamera,emio2: EmioCamera):
@@ -20,24 +20,24 @@ def main(emio: EmioCamera,emio2: EmioCamera):
             emio2.update() # update the camera frame and trackers
 
             print("-"*20)
-            logger.info(f"Count tracker: {len(emio.trackers_pos)},{len(emio2.trackers_pos)}")
-            logger.info(f"Trackers positions: {emio.trackers_pos},{emio2.trackers_pos}")
+            emiologger.info(f"Count tracker: {len(emio.trackers_pos)},{len(emio2.trackers_pos)}")
+            emiologger.info(f"Trackers positions: {emio.trackers_pos},{emio2.trackers_pos}")
             
         except KeyboardInterrupt:
-            logger.info("Keyboard interrupt received.")
+            emiologger.info("Keyboard interrupt received.")
             break
         except Exception as e:
-            logger.exception(f"Error during communication: {e}")
+            emiologger.exception(f"Error during communication: {e}")
             break
 
 
 if __name__ == "__main__":
     try:
-        logger.info("Starting EMIO Camera test...")
+        emiologger.info("Starting EMIO Camera test...")
 
-        logger.info("List of available cameras\n"+str(EmioCamera.listCameras()))
+        emiologger.info("List of available cameras\n"+str(EmioCamera.listCameras()))
 
-        logger.info("Opening and configuring EMIO Camera...")
+        emiologger.info("Opening and configuring EMIO Camera...")
 
         emio = EmioCamera(show=True, track_markers=True, compute_point_cloud=True)
         emio.fps = 30 # sets the fps to 30. Default is 60 and can only be one of 30. 60 or 90fps
@@ -53,19 +53,19 @@ if __name__ == "__main__":
 
 
         if emio.open(cameras[1]): # This will open the first available Realsense camera
-            logger.info(f"Emio camera {emio.camera_serial} opened.")
-            logger.info("Running main function...")
+            emiologger.info(f"Emio camera {emio.camera_serial} opened.")
+            emiologger.info("Running main function...")
             emio2.open(cameras[0])
-            logger.info(f"Emio camera {emio2.camera_serial} opened.")
-            logger.info("Running main function...")
+            emiologger.info(f"Emio camera {emio2.camera_serial} opened.")
+            emiologger.info("Running main function...")
             
             main(emio,emio2)
 
-            logger.info("Main function completed.")
-            logger.info("Closing Emio API...")
+            emiologger.info("Main function completed.")
+            emiologger.info("Closing Emio API...")
 
             emio.close()
 
-            logger.info("EMIO API closed.")
+            emiologger.info("EMIO API closed.")
     except Exception as e:
-        logger.exception(f"An error occurred: {e}")
+        emiologger.exception(f"An error occurred: {e}")
