@@ -23,6 +23,9 @@ class RealSenseBackend:
         return [device.get_info(rs.camera_info.serial_number) for device in context.devices]
 
     def open(self, options: CameraOptions) -> None:
+        if self._pipeline is not None:
+            self.close()
+
         import pyrealsense2 as rs
 
         self._rs = rs
@@ -83,6 +86,7 @@ class RealSenseBackend:
 
     def close(self) -> None:
         pipeline = self._pipeline
-        self._pipeline = None
         if pipeline is not None:
             pipeline.stop()
+            self._pipeline = None
+            self._pointcloud = None

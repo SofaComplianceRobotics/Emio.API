@@ -82,7 +82,7 @@ class MultiprocessEmioCamera:
         self._point_cloud = self._manager.list()
         self._hsv_frame = self._manager.list()
         self._mask_frame = self._manager.list()
-        self._camera_serial = multiprocessing.Value(c_wchar_p, None)
+        self._camera_serial = multiprocessing.Value(c_wchar_p, camera_serial)
         self._running = multiprocessing.Value('b', False)
         self._tracking = multiprocessing.Value('b', tracking)
         self._show = multiprocessing.Value('b', show)

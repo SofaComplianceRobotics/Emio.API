@@ -1,4 +1,4 @@
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 from types import SimpleNamespace
 
 import numpy as np
@@ -8,6 +8,7 @@ from emioapi._camera_backend import CameraFrame, CameraOptions
 from emioapi._depthcamera import DEFAULT_CAMERA_PARAMS, DepthCamera
 from emioapi._realsense_backend import RealSenseBackend
 from emioapi.emiocamera import EmioCamera
+import emioapi.multiprocessemiocamera as multiprocessemiocamera
 
 
 class FakeDepthBackend:
@@ -82,6 +83,29 @@ def test_emiocamera_passes_selected_serial_to_depth_camera():
     depth_camera.open.assert_called_once_with("requested-camera")
 
 
+def test_multiprocess_camera_keeps_constructor_serial(monkeypatch):
+    class FakeManager:
+        def list(self):
+            return []
+
+        def dict(self):
+            return {}
+
+    manager = FakeManager()
+    monkeypatch.setattr(multiprocessemiocamera.multiprocessing, "Manager", lambda: manager)
+    monkeypatch.setattr(multiprocessemiocamera.multiprocessing, "Lock", lambda: object())
+    monkeypatch.setattr(
+        multiprocessemiocamera.multiprocessing,
+        "Value",
+        lambda typecode, value: SimpleNamespace(value=value),
+    )
+    monkeypatch.setattr(multiprocessemiocamera.atexit, "register", lambda callback: None)
+
+    camera = multiprocessemiocamera.MultiprocessEmioCamera(camera_serial="requested-camera")
+
+    assert camera.camera_serial == "requested-camera"
+
+
 def test_realsense_backend_opens_reads_and_closes_sdk_pipeline():
     device = Mock()
     device.get_info.return_value = "camera-123"
@@ -118,7 +142,7 @@ def test_realsense_backend_opens_reads_and_closes_sdk_pipeline():
     colorizer.colorize.return_value = colorized
 
     rs = SimpleNamespace(
-        pipeline=Mock(return_value=pipeline),
+        pipeline=Mock(side_effect=[pipeline, pipeline]),
         config=Mock(return_value=config),
         pipeline_wrapper=Mock(),
         pointcloud=Mock(return_value=pointcloud),
@@ -134,6 +158,8 @@ def test_realsense_backend_opens_reads_and_closes_sdk_pipeline():
         backend = RealSenseBackend("camera-123")
         assert backend.list_devices() == ["camera-123"]
         backend.open(CameraOptions(width=640, height=480, fps=30))
+        backend.open(CameraOptions(width=640, height=480, fps=30))
+        assert pipeline.stop.call_count == 1
         frame = backend.read()
         np.testing.assert_array_equal(frame.color, color_data)
         np.testing.assert_array_equal(frame.depth, depth_data)
@@ -142,8 +168,13 @@ def test_realsense_backend_opens_reads_and_closes_sdk_pipeline():
         np.testing.assert_array_equal(backend.colorize_depth(frame), colorized_depth)
         backend.close()
 
-    config.enable_device.assert_called_once_with("camera-123")
-    assert config.enable_stream.call_count == 2
+    config.enable_device.assert_has_calls([call("camera-123"), call("camera-123")])
+    config.enable_stream.assert_has_calls([
+        call("depth", 640, 480, "z16", 30),
+        call("color", 640, 480, "bgr8", 30),
+        call("depth", 640, 480, "z16", 30),
+        call("color", 640, 480, "bgr8", 30),
+    ])
     pointcloud.calculate.assert_called_once_with(depth_frame)
     colorizer.colorize.assert_called_once_with(depth_frame)
-    pipeline.stop.assert_called_once()
+    assert pipeline.stop.call_count == 2
