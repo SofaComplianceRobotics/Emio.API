@@ -3,12 +3,12 @@ import time
 from enum import Enum
 import threading 
 from types import SimpleNamespace
-import sys
 
 import numpy as np
 import cv2 as cv
-import pyrealsense2 as rs
 
+from emioapi._camera_backend import CameraFrame, CameraOptions, DepthCameraBackend
+from emioapi._realsense_backend import RealSenseBackend
 from ._gui import EmioAPIGUI
 from ._positionestimation import PositionEstimation, CONFIG_FILENAME
 from emioapi._logging_config import emiologger
@@ -44,26 +44,18 @@ def compute_median_depth(contour, depth_image):
         return 0
 
 
-def list_cameras() -> list:
-    context = rs.context()
-    return [d.get_info(rs.camera_info.serial_number) for d in context.devices]
+def list_cameras() -> list[str]:
+    return RealSenseBackend.list_devices()
 
 
 class DepthCamera:
 
     height = 480
     width = 640
-    device = None
-    pipeline_profile = None
-    pipeline_wrapper = None
-    rsconfig = None
-    pipeline = None
     point_cloud = None
     fps = 30
     intr = None
-    profile = None
     initialized = False
-    pc = None
     compute_point_cloud = False
     position_estimator: PositionEstimation = None
     parameter = {}
@@ -78,19 +70,9 @@ class DepthCamera:
     maskFrame = None
     frame: np.ndarray = None
     depth_frame: np.ndarray = None
-    depth_rsframe: np.ndarray = None
     depth_max = 430
     depth_min = 2
     calibration_status = CalibrationStatusEnum.NOT_CALIBRATED
-
-    @property
-    def camera_serial(self) -> str:
-        """
-        Returns the serial of the camera as str
-
-        """
-        return self.device.get_info(rs.camera_info.serial_number) if self.device else None
-
 
     def __init__(self,
                  camera_serial: str=None,
@@ -98,7 +80,8 @@ class DepthCamera:
                  compute_point_cloud: bool=False,
                  show_video_feed: bool=False,
                  tracking: bool=True,
-                 configuration: str="extended") -> None:
+                 configuration: str="extended",
+                 backend: DepthCameraBackend | None=None) -> None:
         """
         Initialize the camera and the parameters.
 
@@ -118,7 +101,8 @@ class DepthCamera:
         self.show_video_feed = show_video_feed
         self.compute_point_cloud = compute_point_cloud
         self.configuration = configuration
-        self._camera_serial = camera_serial
+        self.backend: DepthCameraBackend = backend or RealSenseBackend(camera_serial)
+        self._camera_frame: CameraFrame = None
         self.initialized = True
 
         self.gui_object: SimpleNamespace = None
@@ -152,6 +136,10 @@ class DepthCamera:
             self.create_feed_windows()
 
         # self.update() # to get a first frame and trackers
+
+    @property
+    def camera_serial(self) -> str | None:
+        return self.backend.camera_id
 
     def set_show_video_feed(self, show_video_feed: bool):
         self.show_video_feed = show_video_feed
@@ -199,35 +187,9 @@ class DepthCamera:
                 window.closed()
         self.show_video_feed = False
 
-    def init_realsense(self):
-        # Configure depth and color streams
-        self.pipeline = rs.pipeline()
-        self.rsconfig = rs.config()
-        self.pc = rs.pointcloud()
-
-        if  self._camera_serial is not None:
-            self.rsconfig.enable_device(self._camera_serial)
-
-        # Get device product line for setting a supporting resolution
-        self.pipeline_wrapper = rs.pipeline_wrapper(self.pipeline)
-        self.pipeline_profile = self.rsconfig.resolve(self.pipeline_wrapper)
-
-        self.device = self.pipeline_profile.get_device()
-
-        self.rsconfig.enable_stream(rs.stream.depth, self.width, self.height, rs.format.z16, self.fps)
-        self.rsconfig.enable_stream(rs.stream.color, self.width, self.height, rs.format.bgr8, self.fps)
-
-        depth_sensor = self.device.first_depth_sensor()
-        depth_sensor.set_option(rs.option.depth_units, 0.001)
-
-        if sys.platform == "darwin":
-            time.sleep(0.5)
-        cfg = self.pipeline.start(self.rsconfig)
-
-        self.profile = cfg.get_stream(rs.stream.depth)
-        self.intr = self.profile.as_video_stream_profile().get_intrinsics()
-
-        # Initialize the position estimation by reading the calibration file
+    def init_camera(self):
+        self.backend.open(CameraOptions(width=self.width, height=self.height, fps=self.fps))
+        self.intr = self.backend.intrinsics
         self.position_estimator = PositionEstimation(self.intr, self.configuration)
         self.position_estimator.intr= self.intr
         self.position_estimator.compute_camera_to_simulation_transform()
@@ -236,9 +198,11 @@ class DepthCamera:
             emiologger.error('Position estimation initialization failed. Using default parameters.')
             raise Exception('Position estimation initialization failed. Please check the camera calibration.')
 
-    def open(self):
+    def open(self, camera_serial: str | None = None):
         try:
-            self.init_realsense()
+            if camera_serial is not None:
+                self.backend.camera_id = camera_serial
+            self.init_camera()
         except Exception as err:
             self.initialized = False
             raise Exception('Could not open depthcamera', str(err))
@@ -276,20 +240,14 @@ class DepthCamera:
             self.close()
             raise SystemExit(0)
 
-        # Wait for a coherent pair of frames: depth and color
-        frames = self.pipeline.wait_for_frames()
-
-        depth_frame = frames.get_depth_frame()
-        color_frame = frames.get_color_frame()
-
-        if not depth_frame or not color_frame:
+        frame = self.backend.read()
+        if frame is None:
             return False
 
-        # Convert images to numpy arrays
         with self.lock:
-            self.depth_frame = np.asanyarray(depth_frame.get_data())
-            self.frame = np.asanyarray(color_frame.get_data())
-            self.depth_rsframe = depth_frame
+            self.depth_frame = frame.depth
+            self.frame = frame.color
+            self._camera_frame = frame
 
             return True
 
@@ -304,6 +262,9 @@ class DepthCamera:
 
         # if frame is read correctly ret is True
         with self.lock:
+            if self.depth_frame is None:
+                raise RuntimeError("This camera backend does not provide depth frames")
+
             if self.show_video_feed and getattr(self.gui_object, "mode", None) == "process":
                 self.parameter.update(self.gui_window.trackbarParams)
 
@@ -356,19 +317,16 @@ class DepthCamera:
                                 cv.drawContours(self.frame, [contours[i]], -1, (255, 255, 0), 3)
 
             if self.compute_point_cloud:
-                points = self.pc.calculate(self.depth_rsframe)
-                v = points.get_vertices()
-                self.point_cloud = np.asanyarray(v).view(np.float32).reshape(-1, 3)  # xyz
+                self.point_cloud = self.backend.point_cloud(self._camera_frame)
 
             if self.show_video_feed and self.gui_window and self.gui_object.gui_handle.is_running():
-                colorized = np.asanyarray(rs.colorizer().colorize(self.depth_rsframe).get_data())
+                colorized = self.backend.colorize_depth(self._camera_frame)
                 self.gui_window.set_frames(self.frame, colorized, self.maskFrame, self.hsvFrame)
 
 
     def close(self):
         try:
             self.initialized = False
-            if self.pipeline:
-                self.pipeline.stop()
-        except:
-            pass
+            self.backend.close()
+        except Exception:
+            emiologger.exception("Failed to close camera backend")

@@ -428,10 +428,9 @@ class EmioCamera:
 
             if camera_serial is not None:
                 self.camera_serial = camera_serial
-                self._camera._camera_serial = camera_serial
 
             emiologger.debug("Starting camera with show: {}, tracking: {}, compute_point_cloud: {}".format(self._show, self._tracking, self._compute_point_cloud))
-            self._camera.open()
+            self._camera.open(camera_serial)
             self.camera_serial = self._camera.camera_serial
             self._running = True
             emiologger.info(f"Camera {self.camera_serial} successfully started.")
