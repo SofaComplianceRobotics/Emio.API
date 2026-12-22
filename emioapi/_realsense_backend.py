@@ -87,6 +87,8 @@ class RealSenseBackend:
     def close(self) -> None:
         pipeline = self._pipeline
         if pipeline is not None:
-            pipeline.stop()
-            self._pipeline = None
-            self._pointcloud = None
+            try:
+                pipeline.stop()
+            finally:
+                self._pipeline = None
+                self._pointcloud = None

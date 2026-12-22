@@ -106,7 +106,7 @@ def test_multiprocess_camera_keeps_constructor_serial(monkeypatch):
     assert camera.camera_serial == "requested-camera"
 
 
-def test_realsense_backend_opens_reads_and_closes_sdk_pipeline():
+def test_realsense_backend_handles_open_read_close_and_reopen():
     device = Mock()
     device.get_info.return_value = "camera-123"
     resolved = Mock()
@@ -157,6 +157,15 @@ def test_realsense_backend_opens_reads_and_closes_sdk_pipeline():
     with patch.dict("sys.modules", {"pyrealsense2": rs}):
         backend = RealSenseBackend("camera-123")
         assert backend.list_devices() == ["camera-123"]
+        stale_pipeline = Mock()
+        stale_pipeline.stop.side_effect = RuntimeError("device disconnected")
+        backend._pipeline = stale_pipeline
+        backend._pointcloud = Mock()
+        with pytest.raises(RuntimeError, match="device disconnected"):
+            backend.close()
+        assert backend._pipeline is None
+        assert backend._pointcloud is None
+
         backend.open(CameraOptions(width=640, height=480, fps=30))
         backend.open(CameraOptions(width=640, height=480, fps=30))
         assert pipeline.stop.call_count == 1
