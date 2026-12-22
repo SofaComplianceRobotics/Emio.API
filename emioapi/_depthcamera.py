@@ -3,6 +3,7 @@ import time
 from enum import Enum
 import threading 
 from types import SimpleNamespace
+import sys
 
 import numpy as np
 import cv2 as cv
@@ -219,6 +220,8 @@ class DepthCamera:
         depth_sensor = self.device.first_depth_sensor()
         depth_sensor.set_option(rs.option.depth_units, 0.001)
 
+        if sys.platform == "darwin":
+            time.sleep(0.5)
         cfg = self.pipeline.start(self.rsconfig)
 
         self.profile = cfg.get_stream(rs.stream.depth)
